@@ -203,15 +203,23 @@ func (h *HCI) Dial(ctx context.Context, a ble.Addr) (ble.Client, error) {
 	if err != nil {
 		return nil, ErrInvalidAddr
 	}
+	h.muConns.Lock()
 	h.params.connParams.PeerAddress = [6]byte{b[5], b[4], b[3], b[2], b[1], b[0]}
+	h.dialing = true
+	h.muConns.Unlock()
+	defer func() {
+		h.muConns.Lock()
+		h.dialing = false
+		h.muConns.Unlock()
+		// Close a connection that completed after Dial gave up.
+		select {
+		case c := <-h.chMasterConn:
+			go c.Close()
+		default:
+		}
+	}()
 	if _, ok := a.(RandomAddress); ok {
 		h.params.connParams.PeerAddressType = 1
-	}
-	// Drop a leftover connection of an earlier Dial. It may belong to another device.
-	select {
-	case c := <-h.chMasterConn:
-		go c.Close()
-	default:
 	}
 	if err = h.Send(&h.params.connParams, nil); err != nil {
 		return nil, err

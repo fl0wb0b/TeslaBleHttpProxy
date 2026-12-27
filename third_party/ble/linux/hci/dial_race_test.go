@@ -185,3 +185,38 @@ func TestDialDoesNotReturnStaleConnection(t *testing.T) {
 		t.Fatal("stale connection was not closed")
 	}
 }
+
+// A connection that completes while no Dial is waiting must be closed at once.
+func TestConnectionWithoutDialIsClosed(t *testing.T) {
+	disconnected := make(chan byte, 4)
+	_, f := newTestHCI(t, func(f *fakeController, op int, params []byte) {
+		f.status(op, 0)
+		if op == opDisconnect {
+			disconnected <- params[0]
+		}
+	})
+	f.connected(0x40, carA)
+	select {
+	case <-disconnected:
+	case <-time.After(2 * time.Second):
+		t.Fatal("connection was left open")
+	}
+}
+
+// A late connection to one vehicle arrives while another one is being dialed.
+func TestDialIgnoresLateConnectionOfOtherDevice(t *testing.T) {
+	h, _ := newTestHCI(t, func(f *fakeController, op int, _ []byte) {
+		f.status(op, 0)
+		if op == opCreateConn {
+			f.connected(0x40, carA)
+			f.connected(0x41, carB)
+		}
+	})
+	r := await(t, dial(h, 2*time.Second, carB))
+	if r.err != nil {
+		t.Fatalf("Dial: %v", r.err)
+	}
+	if got := r.client.Addr().String(); !strings.EqualFold(got, carB) {
+		t.Fatalf("connected to %s, want %s", got, carB)
+	}
+}

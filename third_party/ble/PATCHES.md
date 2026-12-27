@@ -6,4 +6,5 @@ used through the `replace` directive in the main `go.mod`.
 Changes on top of it:
 
 - `linux/hci/gap.go`, `linux/hci/hci.go`: `Dial` no longer hangs forever when the
-  connection completes while it is being canceled. Test: `linux/hci/dial_race_test.go`.
+  connection completes while it is being canceled. A connection no `Dial` waits for
+  is closed. Test: `linux/hci/dial_race_test.go`.

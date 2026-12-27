@@ -111,6 +111,7 @@ type HCI struct {
 	muConns      *sync.Mutex
 	conns        map[uint16]*Conn
 	chMasterConn chan *Conn // Dial returns master connections.
+	dialing      bool       // Dial waits for connParams.PeerAddress. Guarded by muConns.
 	chSlaveConn  chan *Conn // Peripheral accept slave connections.
 
 	connectedHandler    func(evt.LEConnectionComplete)
@@ -493,11 +494,17 @@ func (h *HCI) handleLEConnectionComplete(b []byte) error {
 	h.muConns.Unlock()
 	if e.Role() == roleMaster {
 		if e.Status() == 0x00 {
-			select {
-			case h.chMasterConn <- c:
-			default:
-				go c.Close()
+			h.muConns.Lock()
+			defer h.muConns.Unlock()
+			if h.dialing && e.PeerAddress() == h.params.connParams.PeerAddress {
+				select {
+				case h.chMasterConn <- c:
+					return nil
+				default:
+				}
 			}
+			// Nobody waits for this connection.
+			go c.Close()
 			return nil
 		}
 		return nil

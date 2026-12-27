@@ -246,7 +246,7 @@ The body controller state is fetched from the vehicle and returnes the state of 
 
 *(since 2.5.0)*
 
-The request goes through the same queue as commands, so there is only ever one Bluetooth connection to the vehicle. If a connection is already open, it is answered on it right away. If the proxy is busy with another command (for example retrying while the vehicle is out of range), the request waits for at most 15 seconds and then answers with an error.
+The request goes through the same queue as commands, so there is only ever one Bluetooth connection to the vehicle. If a connection is already open, it is answered on it right away. If the proxy is busy with another command (for example retrying a failed connection), the request waits for at most 15 seconds and then answers with an error.
 
 - `vehicleLockState`
   - `VEHICLELOCKSTATE_UNLOCKED`
