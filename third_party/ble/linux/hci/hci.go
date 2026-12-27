@@ -48,9 +48,11 @@ func NewHCI(opts ...ble.Option) (*HCI, error) {
 		evth: map[int]handlerFn{},
 		subh: map[int]handlerFn{},
 
-		muConns:      &sync.Mutex{},
-		conns:        make(map[uint16]*Conn),
-		chMasterConn: make(chan *Conn),
+		muConns: &sync.Mutex{},
+		conns:   make(map[uint16]*Conn),
+		// Buffered, so that a connection completing while Dial isn't receiving
+		// (it just sent a command) is kept for Dial instead of being dropped.
+		chMasterConn: make(chan *Conn, 1),
 		chSlaveConn:  make(chan *Conn),
 
 		done: make(chan bool),

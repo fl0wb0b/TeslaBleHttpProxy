@@ -207,6 +207,12 @@ func (h *HCI) Dial(ctx context.Context, a ble.Addr) (ble.Client, error) {
 	if _, ok := a.(RandomAddress); ok {
 		h.params.connParams.PeerAddressType = 1
 	}
+	// Drop a leftover connection of an earlier Dial. It may belong to another device.
+	select {
+	case c := <-h.chMasterConn:
+		go c.Close()
+	default:
+	}
 	if err = h.Send(&h.params.connParams, nil); err != nil {
 		return nil, err
 	}
@@ -228,6 +234,10 @@ func (h *HCI) Dial(ctx context.Context, a ble.Addr) (ble.Client, error) {
 	}
 }
 
+// cancelDialTimeout limits how long cancelDial waits for a connection that
+// was established before it could be canceled.
+const cancelDialTimeout = 2 * time.Second
+
 // cancelDial cancels the Dialing
 func (h *HCI) cancelDial() (ble.Client, error) {
 	err := h.Send(&h.params.connCancel, nil)
@@ -238,7 +248,16 @@ func (h *HCI) cancelDial() (ble.Client, error) {
 	// The connection has been established, the cancel command
 	// failed with ErrDisallowed.
 	if err == ErrDisallowed {
-		return gatt.NewClient(<-h.chMasterConn)
+		// The controller also disallows the cancel command if the connection
+		// attempt failed by itself, so the connection may never show up.
+		select {
+		case c := <-h.chMasterConn:
+			return gatt.NewClient(c)
+		case <-h.done:
+			return nil, h.err
+		case <-time.After(cancelDialTimeout):
+			return nil, fmt.Errorf("connection canceled: no pending connection")
+		}
 	}
 	return nil, errors.Wrap(err, "cancel connection failed")
 }
