@@ -1,0 +1,70 @@
+name: Fork image
+
+# Builds the image of this fork for the Raspberry Pi and publishes it to
+# ghcr.io/fl0wb0b/teslablehttpproxy. Only published if the tests pass.
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A newer push replaces a build still running, so an older commit never overwrites :latest.
+concurrency:
+  group: fork-image
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Test and publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version is taken from the latest tag
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test proxy
+        run: go test ./...
+
+      - name: Test Bluetooth library
+        working-directory: third_party/ble
+        run: go test ./linux/hci/
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Meta
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/fl0wb0b/teslablehttpproxy
+          tags: |
+            type=raw,value=latest
+            type=sha
+
+      - name: Publish
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
