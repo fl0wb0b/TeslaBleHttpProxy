@@ -630,6 +630,10 @@ func (bc *BleControl) TryConnectToVehicle(ctx context.Context, firstCommand *com
 					protocol.DomainVCSEC,
 					protocol.DomainInfotainment,
 				}); err != nil {
+					// The car may have fallen asleep: check its sleep status on the next attempt.
+					bc.awakeTimeMu.Lock()
+					delete(bc.lastAwakeTime, firstCommand.Vin)
+					bc.awakeTimeMu.Unlock()
 					return nil, true, fmt.Errorf("failed to perform handshake with vehicle (B): %s", err)
 				}
 				logging.Info("Connection to vehicle established")
@@ -688,24 +692,15 @@ func (bc *BleControl) operateConnection(car Car, firstCommand *commands.Command)
 			return true, command
 		}
 
-		cmd, err, ctx := bc.ExecuteCommand(car, command, connectionCtx)
+		cmd, _, _ := bc.ExecuteCommand(car, command, connectionCtx)
 
-		// If the connection context is done, return to reoperate the connection
-		if connectionCtx.Err() != nil {
-			return true, cmd
-		}
-		// A request the caller got wrong says nothing about the connection: keep it open for the
-		// commands queued behind it.
-		var badInput *commands.InvalidInputError
-		if errors.As(err, &badInput) {
-			return false, nil
-		}
-		// If the context is not done, return to retry the command
-		if err != nil && ctx.Err() == nil {
+		// Reconnect if the connection timed out or dropped. A returned command has not been
+		// answered yet, so it must be run again.
+		if connectionCtx.Err() != nil || cmd != nil {
 			return true, cmd
 		}
 
-		// Successful or api context done so no retry
+		// Answered, successful or not: keep the connection open for the commands queued behind it.
 		return false, nil
 	}
 

@@ -191,6 +191,35 @@ func TestVehicleDataRemembersAwakeCar(t *testing.T) {
 	}
 }
 
+// The car can fall asleep while it is still remembered as awake. The failed handshake must lead
+// to a new sleep check instead of more handshakes that block the other vehicles.
+func TestVehicleDataChecksSleepAfterFailedHandshake(t *testing.T) {
+	car := fakecar.New(vin1)
+	bc := startControl(t, 20*time.Millisecond, car)
+	body := map[string]interface{}{"endpoints": []string{"charge_state"}}
+	mustSucceed(t, send(t, context.Background(), bc, vin1, "vehicle_data", body, false))
+	eventually(t, "disconnect", func() bool { return car.Count("Disconnect") == 1 })
+
+	car.Do(func(c *fakecar.Car) { c.Asleep = true })
+	mustFail(t, send(t, context.Background(), bc, vin1, "vehicle_data", body, false), "vehicle is sleeping")
+	if got := car.Count("Dial"); got != 3 { // first request, failed handshake, sleep check
+		t.Errorf("dialed %d times, want 3", got)
+	}
+}
+
+// A connection that drops during a later command: the command is run again on a new connection.
+func TestDroppedConnectionRetriesLaterCommand(t *testing.T) {
+	car := fakecar.New(vin1)
+	bc := startControl(t, time.Second, car)
+	mustSucceed(t, send(t, context.Background(), bc, vin1, "flash_lights", nil, true))
+
+	car.FailNext("FlashLights", errors.New("io: read/write on closed pipe"))
+	mustSucceed(t, send(t, context.Background(), bc, vin1, "flash_lights", nil, true))
+	if got := car.Count("Dial"); got != 2 {
+		t.Errorf("dialed %d times, want 2", got)
+	}
+}
+
 func TestConnectRetriesThenSucceeds(t *testing.T) {
 	car := fakecar.New(vin1)
 	car.FailNext("Dial", errors.New("scan timeout"), errors.New("scan timeout"))
