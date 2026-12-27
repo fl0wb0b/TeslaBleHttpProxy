@@ -64,6 +64,7 @@ type Command struct {
 	Body       map[string]interface{}
 	Response   *models.ApiResponse
 	AutoWakeup bool
+	Drops      int // connections lost while the command ran
 }
 
 // 'charge_state', 'climate_state', 'closures_state', 'drive_state', 'gui_settings', 'location_data', 'charge_schedule_data', 'preconditioning_schedule_data', 'vehicle_config', 'vehicle_state', 'vehicle_data_combo'

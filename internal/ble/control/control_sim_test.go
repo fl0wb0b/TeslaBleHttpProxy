@@ -220,6 +220,32 @@ func TestDroppedConnectionRetriesLaterCommand(t *testing.T) {
 	}
 }
 
+// A command that loses its connection every time must not block the queue forever.
+func TestDroppedConnectionGivesUp(t *testing.T) {
+	dropped := errors.New("io: read/write on closed pipe")
+	car := fakecar.New(vin1)
+	bc := startControl(t, time.Second, car)
+	car.FailNext("FlashLights", dropped, dropped, dropped)
+	mustFail(t, send(t, context.Background(), bc, vin1, "flash_lights", nil, true), "closed pipe")
+	if got := car.Count("Dial"); got != 3 {
+		t.Errorf("dialed %d times, want 3", got)
+	}
+	mustSucceed(t, send(t, context.Background(), bc, vin1, "honk_horn", nil, true))
+}
+
+// The same if the car stops answering until the connection times out.
+func TestConnectionTimeoutGivesUp(t *testing.T) {
+	car := fakecar.New(vin1)
+	bc := startControl(t, 20*time.Millisecond, car)
+	for range 3 {
+		car.HangNext("FlashLights")
+	}
+	mustFail(t, send(t, context.Background(), bc, vin1, "flash_lights", nil, true), "context canceled")
+	if got := car.Count("Dial"); got != 3 {
+		t.Errorf("dialed %d times, want 3", got)
+	}
+}
+
 func TestConnectRetriesThenSucceeds(t *testing.T) {
 	car := fakecar.New(vin1)
 	car.FailNext("Dial", errors.New("scan timeout"), errors.New("scan timeout"))

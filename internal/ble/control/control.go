@@ -458,8 +458,8 @@ func (bc *BleControl) bleDial(ctx context.Context, vin string) (Car, bool, error
 	scanResult, err := ble.ScanVehicleBeacon(scanCtx, vin)
 	if err != nil {
 		if scanCtx.Err() != nil {
-			// Scan timed out - allow retry as vehicle might be temporarily out of range or experiencing transient BLE issues
-			return nil, true, fmt.Errorf("Vehicle is not in range: %s", err)
+			// Not retried: it rarely finds the car and keeps the other vehicles waiting.
+			return nil, false, fmt.Errorf("Vehicle is not in range: %s", err)
 		} else {
 			if strings.Contains(err.Error(), "operation not permitted") {
 				// The underlying BLE package calls HCIDEVDOWN on the BLE device, presumably as a
@@ -761,6 +761,13 @@ func (bc *BleControl) ExecuteCommand(car commands.Vehicle, command *commands.Com
 	var lastErr error
 
 	defer func() {
+		// Give up on a command that loses its connection every time, so it cannot block the queue forever.
+		if retryCommand != nil {
+			if command.Drops++; command.Drops == 3 {
+				logging.Error("Connection lost 3 times, giving up", "Command", command.Command, "Body", command.Body, "Error", retErr)
+				retryCommand = nil
+			}
+		}
 		// Record the final outcome; a command handed back for a retry is not final yet.
 		if retErr == nil {
 			bc.status.succeeded(command.Vin, command.Command)
