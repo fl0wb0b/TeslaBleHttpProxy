@@ -49,6 +49,19 @@ The number of seconds a Bluetooth connection to the vehicle stays open after a c
 
 If `true`, the proxy hands the Bluetooth adapter back to the system (BlueZ) whenever no connection to the vehicle is open, so other Bluetooth services on the same host can use it, for example a door lock. By default the proxy keeps the adapter for itself until it stops. With this option every new connection sets up the adapter again, which takes a little longer. Combine it with a lower `connectionTimeout` (for example `10`) to free the adapter sooner after a command. (Default: false)
 
+## evccUrl and evccVehicles
+
+*(unreleased)*
+
+Let the proxy tell [evcc](https://evcc.io) which car charges at which loadpoint. evcc's own detection gives up when two cars are plugged in and start at the same time. Set both variables to turn it on. (Default: empty, off)
+
+- `evccUrl`: address of evcc, e.g. `http://192.168.1.10:7070`.
+- `evccVehicles`: comma-separated list of `VIN=name`. The name is the key of the car under `vehicles` in `<evccUrl>/api/state`, e.g. `db:1`.
+
+Once a minute, while an unidentified car charges, the proxy reads the charging power of the listed cars without waking them. A car is assigned when it is the only match in two rounds in a row. If two loadpoints charge with the same power for five rounds, the proxy lowers the maximum current of one of them by up to 6 A for about two minutes and sees which car follows; this happens at most once per plug-in. The previous value is put back, also after a restart of the proxy (it is kept in the `key` folder meanwhile). If it stays unclear, nothing is changed.
+
+A car you select by hand in evcc before the detection is done is replaced if the power says otherwise; afterwards your choice stays until charging stops. The loadpoint's charge mode is kept. If cars cannot be told apart in ten rounds, the proxy stops reading them until the car is unplugged or has not charged for 30 minutes.
+
 # Example
 
 ## Docker compose

@@ -5,8 +5,10 @@ import (
 	"net/http"
 
 	"github.com/wimaha/TeslaBleHttpProxy/config"
+	"github.com/wimaha/TeslaBleHttpProxy/internal/api/handlers"
 	"github.com/wimaha/TeslaBleHttpProxy/internal/api/routes"
 	"github.com/wimaha/TeslaBleHttpProxy/internal/ble/control"
+	"github.com/wimaha/TeslaBleHttpProxy/internal/evcc"
 	"github.com/wimaha/TeslaBleHttpProxy/internal/logging"
 )
 
@@ -45,6 +47,12 @@ func main() {
 	}
 
 	router := routes.SetupRoutes(static, html, config.AppConfig.TrustedOrigins)
+
+	if config.AppConfig.EvccUrl != "" {
+		go evcc.New(config.AppConfig.EvccUrl, config.AppConfig.EvccVehicles, handlers.ReadChargeState).Run()
+	} else {
+		go evcc.FinishRestore()
+	}
 
 	logging.Info("TeslaBleHttpProxy is running!")
 	if err := http.ListenAndServe(config.AppConfig.HttpListenAddress, router); err != nil {

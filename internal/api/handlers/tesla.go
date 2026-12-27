@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -357,6 +358,26 @@ func fetchVehicleData(ctx context.Context, bc *control.BleControl, vin string, e
 			response.Reason = apiResponse.Error
 		}
 	}
+}
+
+// ReadChargeState reads the charge state from the car, past the cache and without waking it.
+func ReadChargeState(ctx context.Context, vin string) (models.ChargeState, error) {
+	var data struct {
+		ChargeState models.ChargeState `json:"charge_state"`
+	}
+	var response models.Response
+	bc := bleControl(&response)
+	if bc == nil {
+		return data.ChargeState, errors.New(response.Reason)
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	fetchVehicleData(ctx, bc, vin, []string{"charge_state"}, 0, false, &response)
+	if !response.Result {
+		return data.ChargeState, errors.New(response.Reason)
+	}
+	err := json.Unmarshal(response.Response, &data)
+	return data.ChargeState, err
 }
 
 func BodyControllerState(w http.ResponseWriter, r *http.Request) {

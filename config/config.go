@@ -2,6 +2,8 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -89,12 +91,14 @@ var Version = "*undefined*"
 type Config struct {
 	LogLevel               string
 	HttpListenAddress      string
-	ScanTimeout            int      // Seconds to scan for BLE devices
-	CacheMaxAge            int      // Seconds for HTTP Cache-Control header max-age (used for body controller state responses). If set to 0, cache headers are disabled.
-	VehicleDataCacheTime   int      // Seconds to cache VehicleData endpoint responses in memory. Each endpoint is cached separately per VIN.
-	TrustedOrigins         []string // Origins (scheme://host[:port]) allowed to send state-changing requests from a browser, e.g. a reverse proxy that rewrites the Host header.
-	ConnectionTimeout      int      // Seconds a BLE connection is kept open after a command for further commands.
-	ReleaseAdapterWhenIdle bool     // Hand the BLE adapter back to the system between connections, so other Bluetooth services can use it.
+	ScanTimeout            int               // Seconds to scan for BLE devices
+	CacheMaxAge            int               // Seconds for HTTP Cache-Control header max-age (used for body controller state responses). If set to 0, cache headers are disabled.
+	VehicleDataCacheTime   int               // Seconds to cache VehicleData endpoint responses in memory. Each endpoint is cached separately per VIN.
+	TrustedOrigins         []string          // Origins (scheme://host[:port]) allowed to send state-changing requests from a browser, e.g. a reverse proxy that rewrites the Host header.
+	ConnectionTimeout      int               // Seconds a BLE connection is kept open after a command for further commands.
+	ReleaseAdapterWhenIdle bool              // Hand the BLE adapter back to the system between connections, so other Bluetooth services can use it.
+	EvccUrl                string            // evcc to tell which car is at which loadpoint. Empty: off.
+	EvccVehicles           map[string]string // VIN -> vehicle name in evcc
 }
 
 var AppConfig *Config
@@ -178,6 +182,17 @@ func LoadConfig() *Config {
 		logging.Info("Env:", "trustedOrigins", trustedOrigins)
 	}
 
+	evccUrl := os.Getenv("evccUrl")
+	evccVehicles, err := parseEvccVehicles(os.Getenv("evccVehicles"))
+	if err == nil && (evccUrl == "") != (len(evccVehicles) == 0) {
+		err = errors.New("evccUrl and evccVehicles must both be set")
+	}
+	if err != nil {
+		logging.Error("evcc vehicle detection is off", "error", err)
+		evccUrl, evccVehicles = "", nil
+	}
+	logging.Info("Env:", "evccUrl", evccUrl, "evccVehicles", len(evccVehicles))
+
 	return &Config{
 		LogLevel:               envLogLevel,
 		HttpListenAddress:      addr,
@@ -187,7 +202,30 @@ func LoadConfig() *Config {
 		TrustedOrigins:         trustedOrigins,
 		ConnectionTimeout:      connectionTimeoutInt,
 		ReleaseAdapterWhenIdle: releaseAdapterWhenIdle,
+		EvccUrl:                evccUrl,
+		EvccVehicles:           evccVehicles,
 	}
+}
+
+// parseEvccVehicles reads "VIN=name,VIN=name".
+func parseEvccVehicles(value string) (map[string]string, error) {
+	vehicles := map[string]string{}
+	names := map[string]bool{}
+	for _, entry := range strings.Split(value, ",") {
+		if entry = strings.TrimSpace(entry); entry == "" {
+			continue
+		}
+		vin, name, _ := strings.Cut(entry, "=")
+		vin, name = strings.TrimSpace(vin), strings.TrimSpace(name)
+		if len(vin) != 17 || name == "" {
+			return nil, fmt.Errorf("evccVehicles: %q is not VIN=name with a VIN of 17 characters", entry)
+		}
+		if vehicles[vin] != "" || names[name] {
+			return nil, fmt.Errorf("evccVehicles: %q repeats a VIN or name", entry)
+		}
+		vehicles[vin], names[name] = name, true
+	}
+	return vehicles, nil
 }
 
 func InitConfig() {

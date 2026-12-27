@@ -422,12 +422,18 @@ func (c *Car) GetState(ctx context.Context, category vehicle.StateCategory) (*ca
 	if c.Charging {
 		chargingState = &carserver.ChargeState_ChargingState{Type: &carserver.ChargeState_ChargingState_Charging{Charging: &carserver.Void{}}}
 	}
+	var amps int32
+	if c.Charging {
+		amps = c.ChargingAmps
+	}
 	return &carserver.VehicleData{
 		ChargeState: &carserver.ChargeState{
-			ChargingState:          chargingState,
-			OptionalBatteryLevel:   &carserver.ChargeState_BatteryLevel{BatteryLevel: c.BatteryLevel},
-			OptionalChargeLimitSoc: &carserver.ChargeState_ChargeLimitSoc{ChargeLimitSoc: c.ChargeLimit},
-			OptionalChargingAmps:   &carserver.ChargeState_ChargingAmps{ChargingAmps: c.ChargingAmps},
+			OptionalChargerActualCurrent: &carserver.ChargeState_ChargerActualCurrent{ChargerActualCurrent: amps},
+			OptionalChargerPower:         &carserver.ChargeState_ChargerPower{ChargerPower: amps * 3 * 230 / 1000},
+			ChargingState:                chargingState,
+			OptionalBatteryLevel:         &carserver.ChargeState_BatteryLevel{BatteryLevel: c.BatteryLevel},
+			OptionalChargeLimitSoc:       &carserver.ChargeState_ChargeLimitSoc{ChargeLimitSoc: c.ChargeLimit},
+			OptionalChargingAmps:         &carserver.ChargeState_ChargingAmps{ChargingAmps: c.ChargingAmps},
 		},
 		ClimateState: &carserver.ClimateState{
 			OptionalInsideTempCelsius:    &carserver.ClimateState_InsideTempCelsius{InsideTempCelsius: c.InsideTemp},

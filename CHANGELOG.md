@@ -4,6 +4,10 @@ All notable changes are listed here. `Unreleased` is what `main` and the Docker 
 
 ## Unreleased
 
+### Added
+
+- Vehicle detection for evcc: with `evccUrl` and `evccVehicles` set, the proxy compares the power each car reports with the power of evcc's loadpoints and assigns the right car, also when several cars start charging at the same time. Off by default. See [environment variables](docs/environment_variables.md#evccurl-and-evccvehicles).
+
 ## 2.5.0 - 2026-10-19
 
 ### Upgrade notes
