@@ -71,8 +71,6 @@ github.com/stretchr/testify v1.4.0/go.mod h1:j7eGeouHqKxXV5pUuKE4zz7dFj8WfuZ+81P
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/urfave/cli v1.22.2/go.mod h1:Gos4lmkARVdJ6EkW0WaNv/tZAAMe9V7XWyB60NtXRu0=
-github.com/wimaha/ble_BleConnectFix v0.0.0-20261018210806-b933489a83fc h1:jevReITmxQ1l/Q8S7s9yP/YTiae2gyP5B3Pyg59x9QQ=
-github.com/wimaha/ble_BleConnectFix v0.0.0-20261018210806-b933489a83fc/go.mod h1:fFJl/jD/uyILGBeD5iQ8tYHrPlJafyqCJzAyTHNJ1Uk=
 github.com/wimaha/vehicle-command v0.0.8 h1:hFjih8U2OTI9sKrPEx3A0cKSCq/bN5pVVMeM9RSvhWw=
 github.com/wimaha/vehicle-command v0.0.8/go.mod h1:liN6VG6MCc7m02wFaBm2sQT6MYGm/dJua6bG00QSpnA=
 github.com/xo/terminfo v1.2.0 h1:d0ZTOCpuGE0lwSAOs0zcJjwz3jWQyqcRt9XbGJpCOl4=
